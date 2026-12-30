@@ -352,14 +352,47 @@ const copy = (obj: unknown, path: string, from: string) => {
 	return add(obj, path, clone(value));
 };
 
+const equalJsonValues = (a: unknown, b: unknown): boolean => {
+	if (a === b) return true;
+	if (
+		typeof a !== "object" ||
+		a === null ||
+		typeof b !== "object" ||
+		b === null
+	) {
+		return false;
+	}
+	if (Array.isArray(a)) {
+		return (
+			Array.isArray(b) &&
+			a.length === b.length &&
+			a.every((item, index) => equalJsonValues(item, b[index]))
+		);
+	}
+	if (Array.isArray(b)) return false;
+
+	const keys = Object.keys(a);
+	return (
+		keys.length === Object.keys(b).length &&
+		keys.every(
+			(key) =>
+				Object.prototype.hasOwnProperty.call(b, key) &&
+				equalJsonValues(
+					(a as Record<string, unknown>)[key],
+					(b as Record<string, unknown>)[key],
+				),
+		)
+	);
+};
+
 const test = (obj: unknown, path: string, value: unknown): void => {
-	// see https://datatracker.ietf.org/doc/html/rfc6902#section-4.5
+	// see https://datatracker.ietf.org/doc/html/rfc6902#section-4.6
 	const last = parsePathFromRFC6902(path).slice(-1)[0];
 	if (last === "-") {
 		throw new Error("JSONPatch 'test' path cannot end with '-'");
 	}
 	const actualValue = get(obj, path);
-	if (JSON.stringify(value) !== JSON.stringify(actualValue)) {
+	if (!equalJsonValues(value, actualValue)) {
 		throw new Error(
 			`test failed for /${path} in ${JSON.stringify(
 				obj,

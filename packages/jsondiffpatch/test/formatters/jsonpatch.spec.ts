@@ -366,6 +366,33 @@ describe("jsonpatch", () => {
 		]);
 	});
 
+	describe("RFC6902 test operation", () => {
+		it("ignores member order in objects and objects inside arrays", () => {
+			const target = { item: { id: 1, tags: [{ key: "a", value: 2 }] } };
+			const value = { tags: [{ value: 2, key: "a" }], id: 1 };
+			formatter.patch(target, [
+				{ op: "test", path: "/item", value },
+				replaceOp("/item/id", 3),
+			]);
+			expect(target.item.id).toBe(3);
+		});
+
+		it("rejects reordered arrays and different object members", () => {
+			const target = { item: { list: [1, 2], active: true } };
+			for (const value of [
+				{ list: [2, 1], active: true },
+				{ list: [1, 2], enabled: true },
+				{ list: [1, 2], active: false },
+				{ list: { 0: 1, 1: 2 }, active: true },
+				{ list: [1, 2] },
+			]) {
+				expect(() =>
+					formatter.patch(target, [{ op: "test", path: "/item", value }]),
+				).toThrow(/test failed/);
+			}
+		});
+	});
+
 	// RFC 6902 '-' index support (only for add)
 	describe("RFC6902 '-' index support", () => {
 		it("should append to end of array when using add with '-'", () => {
